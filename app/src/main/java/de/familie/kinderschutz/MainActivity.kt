@@ -88,6 +88,14 @@ class MainActivity : Activity() {
             addView(button(action, onClick))
         }
 
+    // Zeigt die installierte Version, z. B. "Version 0.1.12", damit man sieht, ob ein Update geklappt hat.
+    private fun versionLabel() = TextView(this).apply {
+        val name = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }
+        text = "Version $name"
+        textSize = 12f
+        setPadding(0, 8, 0, 8)
+    }
+
     // ---------------- PIN ----------------
     private fun showPinScreen(forceNew: Boolean) {
         val first = forceNew || !RulesStore.hasPin(this)
@@ -97,6 +105,7 @@ class MainActivity : Activity() {
                 if (first) "Wähle eine PIN mit mindestens 4 Ziffern. Dein Kind darf sie nicht kennen."
                 else "Bitte Eltern-PIN eingeben."
             ))
+            addView(versionLabel())
             val pin = field("", "PIN", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
             addView(pin)
             addView(button(if (first) "PIN speichern" else "Entsperren") {
@@ -122,6 +131,7 @@ class MainActivity : Activity() {
         val ctx = this
         screen {
             addView(title("KinderSchutz – Eltern"))
+            addView(versionLabel())
 
             // 0. Eltern-Verwaltung
             addView(section("Eltern-Verwaltung"))
