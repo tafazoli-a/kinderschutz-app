@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Hintergrundfarbe des App-Icons (wie in der Eltern-Verwaltung) -->
+    <color name="icon_hintergrund">#1E3A5F</color>
+</resources>
