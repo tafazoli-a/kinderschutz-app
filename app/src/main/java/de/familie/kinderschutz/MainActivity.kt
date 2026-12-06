@@ -30,6 +30,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RulesStore.initApprovals(this) // schon installierte Apps gelten als freigegeben
         showPinScreen(forceNew = false)
     }
 
@@ -203,6 +204,41 @@ class MainActivity : Activity() {
 
             // 4. Apps
             addView(section("4. Apps: Zeitlimit oder sperren"))
+            addView(CheckBox(context).apply {
+                text = "Neue Apps erst nach Freigabe erlauben"
+                isChecked = RulesStore.approvalRequired(ctx)
+                setOnCheckedChangeListener { _, on ->
+                    RulesStore.setApprovalRequired(ctx, on)
+                    toast(if (on) "Neue Apps brauchen jetzt deine Freigabe" else "Neue Apps sind sofort erlaubt")
+                    showParentScreen()
+                }
+            })
+            val pending = RulesStore.pendingApps(ctx)
+            if (pending.isNotEmpty()) {
+                addView(label("⏳ Diese neuen Apps warten auf deine Freigabe:"))
+                pending.forEach { (pkg, name) ->
+                    addView(LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        addView(TextView(context).apply {
+                            text = name
+                            textSize = 15f
+                            setTypeface(null, Typeface.BOLD)
+                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        })
+                        addView(button("Freigeben") {
+                            RulesStore.approveApps(ctx, listOf(pkg))
+                            CloudSync.syncNow(ctx)
+                            toast("„$name“ freigegeben")
+                            showParentScreen()
+                        })
+                        addView(button("Sperren") {
+                            RulesStore.setBlockedApps(ctx, RulesStore.blockedApps(ctx) + pkg)
+                            toast("„$name“ bleibt gesperrt")
+                            showParentScreen()
+                        })
+                    })
+                }
+            }
             addView(label("Minuten pro Tag eintragen (leer = kein Limit) oder „Sperren“ ankreuzen."))
             val limits = RulesStore.appLimits(ctx)
             val blocked = RulesStore.blockedApps(ctx)

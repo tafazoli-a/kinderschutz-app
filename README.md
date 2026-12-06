@@ -13,6 +13,7 @@ Stand: 22.11.2026, Version 0.1
 | **Apps ganz sperren** | Bedienungshilfe-Dienst (`AccessibilityService`) merkt, welche App aufgeht, und zeigt sofort den Sperrbildschirm |
 | **Ruhezeit** (z. B. 21:00–07:00) | in der Ruhezeit ist alles gesperrt außer Telefon, Startbildschirm und Tastatur |
 | **Webseiten sperren** (beliebig viele) | lokaler Filter (`VpnService`), der nur die DNS-Fragen („Wo ist tiktok.com?“) abfängt. Gesperrte Adressen bekommen „gibt es nicht“. Alles andere geht an *Cloudflare for Families* (1.1.1.3), das zusätzlich Erwachseneninhalte und Schadsoftware blockiert |
+| **Neue Apps erst nach Freigabe** | jede neu installierte App ist gesperrt, bis die Eltern sie freigeben: am Kinderhandy mit PIN (Sperrbildschirm „Mit Eltern-PIN freigeben“ oder Eltern-Bereich, Abschnitt 4) oder aus der Ferne in der Eltern-Verwaltung. Beim ersten Start gelten alle schon installierten Apps als freigegeben, Systemapps werden nie gesperrt. Apps lassen sich in der Verwaltung auch vorab per Play-Store-Link freigeben |
 | **Schutz vor Löschen** | Geräte-Administrator (`DeviceAdminReceiver`) |
 | **Eltern-PIN** | Einstellungen sind nur mit PIN erreichbar |
 

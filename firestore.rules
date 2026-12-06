@@ -24,10 +24,10 @@ service cloud.firestore {
       allow get: if request.auth != null && resource.data.deviceUid == request.auth.uid;
 
       allow update: if request.auth != null && (
-        // verbundenes Kinderhandy meldet Nutzung und App-Liste
+        // verbundenes Kinderhandy meldet Nutzung, App-Liste und neue Apps, die auf Freigabe warten
         (resource.data.deviceUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['usageJson', 'appsJson', 'lastSeen']))
+               .hasOnly(['usageJson', 'appsJson', 'pendingJson', 'lastSeen']))
         ||
         // Kinderhandy verbindet sich mit dem Code, den es eingelöst hat
         (resource.data.deviceUid == null

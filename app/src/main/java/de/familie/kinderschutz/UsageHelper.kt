@@ -5,6 +5,7 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Process
 import java.util.Calendar
@@ -86,6 +87,15 @@ object UsageHelper {
             .distinctBy { it.first }
             .filter { it.first != c.packageName }
             .sortedBy { it.second.lowercase() }
+    }
+
+    /** true = vom Nutzer installierte App (keine Systemapp und nicht KinderSchutz selbst). */
+    fun isUserApp(c: Context, pkg: String): Boolean = try {
+        val flags = c.packageManager.getApplicationInfo(pkg, 0).flags
+        pkg != c.packageName &&
+            flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
     }
 
     fun appLabel(c: Context, pkg: String): String = try {
