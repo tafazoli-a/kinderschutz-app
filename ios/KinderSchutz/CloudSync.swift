@@ -3,8 +3,8 @@ import Foundation
 /// Verbindung zur Eltern-Verwaltung (Firebase). Werte aus der Firebase-Konsole.
 /// Leer = Verwaltung aus, die App funktioniert dann nur mit den Einstellungen am iPhone.
 enum CloudConfig {
-    static let apiKey = ""
-    static let projectId = ""
+    static let apiKey = "AIzaSyCR5GEo1qysBvj18llO6OUcnMiCcBtCeSA"
+    static let projectId = "kinderschutz-a1eec"
 }
 
 /// Abgleich mit der Eltern-Verwaltung über die Firebase-REST-Schnittstelle.
