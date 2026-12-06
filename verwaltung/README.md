@@ -11,7 +11,7 @@ Eltern (Browser)  ──Google-Anmeldung──►  Firebase (Datenbank Firestore
 
 - Jede Familie ist das Google-Konto der Eltern. Andere Familien sehen nichts davon (`firestore.rules`).
 - Ein Kinderhandy wird mit einem **6-stelligen Code** verbunden (1 Stunde gültig, nur einmal nutzbar).
-- Android holt die Regeln alle 5 Minuten ab und meldet die Nutzungszeit und die App-Liste.
+- Android holt die Regeln alle 5 Minuten ab und meldet die Nutzungszeit und die App-Liste. Neue Apps, die auf Freigabe warten (`pendingJson`), meldet es sofort nach der Installation; solange eine App wartet, fragt es jede Minute nach, damit eine Freigabe schnell ankommt.
 - iPhone: Zeiten und Webseiten kommen aus der Verwaltung. Apps wählt man auf dem iPhone selbst aus, weil Apple die App-Namen nicht herausgibt.
 
 ## Einrichten (einmalig)

@@ -6,6 +6,7 @@ import android.content.Context
 object RuleChecker {
     fun blockReason(c: Context, pkg: String): String? {
         if (pkg in RulesStore.blockedApps(c)) return "Diese App ist gesperrt."
+        if (RulesStore.needsApproval(c, pkg)) return "Diese App ist neu. Sie geht erst, wenn deine Eltern sie freigeben."
         if (RulesStore.isBedtimeNow(c)) return "Jetzt ist Ruhezeit. Das Handy macht Pause."
 
         if (!UsageHelper.hasPermission(c)) return null // ohne Messung keine Zeitlimits

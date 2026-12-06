@@ -6,6 +6,6 @@ package de.familie.kinderschutz
  * Leer = Eltern-Verwaltung ist aus, die App funktioniert dann nur mit den Einstellungen am Handy.
  */
 object CloudConfig {
-    const val API_KEY = ""
-    const val PROJECT_ID = ""
+    const val API_KEY = "AIzaSyCR5GEo1qysBvj18llO6OUcnMiCcBtCeSA"
+    const val PROJECT_ID = "kinderschutz-a1eec"
 }

@@ -19,6 +19,8 @@ object RulesStore {
     private const val KEY_BED_START = "ruhezeit_start"
     private const val KEY_BED_END = "ruhezeit_ende"
     private const val KEY_WEBFILTER = "webfilter_an"
+    private const val KEY_APPROVED = "freigegebene_apps"
+    private const val KEY_APPROVAL_REQUIRED = "freigabe_noetig"
 
     private fun p(c: Context): SharedPreferences =
         c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -102,4 +104,46 @@ object RulesStore {
     fun webFilterEnabled(c: Context) = p(c).getBoolean(KEY_WEBFILTER, false)
     fun setWebFilterEnabled(c: Context, on: Boolean) =
         p(c).edit().putBoolean(KEY_WEBFILTER, on).apply()
+
+    // ---------- Neue Apps erst nach Freigabe ----------
+    /** An = jede neu installierte App ist gesperrt, bis die Eltern sie freigeben. */
+    fun approvalRequired(c: Context) = p(c).getBoolean(KEY_APPROVAL_REQUIRED, true)
+    fun setApprovalRequired(c: Context, on: Boolean) =
+        p(c).edit().putBoolean(KEY_APPROVAL_REQUIRED, on).apply()
+
+    /**
+     * Beim allerersten Start: alle Apps, die schon auf dem Handy sind, gelten als freigegeben.
+     * Nur Apps, die danach dazukommen, brauchen eine Freigabe.
+     */
+    @Synchronized
+    fun initApprovals(c: Context) {
+        if (p(c).contains(KEY_APPROVED)) return
+        p(c).edit().putStringSet(KEY_APPROVED, UsageHelper.launchableApps(c).map { it.first }.toSet()).apply()
+    }
+
+    fun approvedApps(c: Context): Set<String> {
+        initApprovals(c)
+        return p(c).getStringSet(KEY_APPROVED, emptySet())!!.toSet()
+    }
+
+    /** Gibt Apps frei (auch schon vorab, bevor sie installiert sind). */
+    @Synchronized
+    fun approveApps(c: Context, pkgs: Collection<String>) {
+        val old = approvedApps(c)
+        if (old.containsAll(pkgs)) return
+        p(c).edit().putStringSet(KEY_APPROVED, old + pkgs).apply()
+    }
+
+    /** true = diese App ist neu und noch nicht von den Eltern freigegeben. Systemapps nie. */
+    fun needsApproval(c: Context, pkg: String): Boolean =
+        approvalRequired(c) && pkg !in approvedApps(c) && UsageHelper.isUserApp(c, pkg)
+
+    /** Neue Apps, die auf die Freigabe warten (Paketname -> Name). Gesperrte Apps zählen nicht dazu. */
+    fun pendingApps(c: Context): List<Pair<String, String>> {
+        if (!approvalRequired(c)) return emptyList()
+        val approved = approvedApps(c)
+        val blocked = blockedApps(c)
+        return UsageHelper.launchableApps(c)
+            .filter { it.first !in approved && it.first !in blocked && UsageHelper.isUserApp(c, it.first) }
+    }
 }

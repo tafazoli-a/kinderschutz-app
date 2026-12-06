@@ -46,6 +46,10 @@
   .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
   .bar > div { height: 100%; background: var(--accent); }
   .ok { color: var(--ok); } .warn { color: var(--warn); }
+  .pending { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .pending:first-child { border-top: 0; }
+  .pending b { flex: 1; }
+  #pendingCard { border: 2px solid var(--warn); }
   .hidden { display: none; }
   #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #1e3a5f; color: #fff; padding: 10px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   #toast.show { opacity: 1; }
@@ -104,6 +108,12 @@
       <div id="dStatus" class="muted"></div>
     </div>
 
+    <div class="card hidden" id="pendingCard">
+      <h2>⏳ Neue Apps warten auf Freigabe</h2>
+      <p class="muted">Dein Kind hat diese Apps installiert. Sie gehen erst, wenn du sie freigibst.</p>
+      <div id="pendingList"></div>
+    </div>
+
     <div class="card">
       <h2>Heute genutzt</h2>
       <div id="dUsage" class="muted">Noch keine Daten.</div>
@@ -123,6 +133,16 @@
     <div class="card" id="appsCard">
       <h2>Apps</h2>
       <p class="muted">Minuten pro Tag eintragen (leer = kein Limit) oder „Sperren“ ankreuzen.</p>
+      <div id="approvalBox">
+      <label style="color:inherit;font-size:16px"><input type="checkbox" id="rRequire"> Neue Apps erst nach Freigabe erlauben</label>
+      <h3>App schon vorher freigeben</h3>
+      <p class="muted">Play-Store-Link der App einfügen (im Play Store: App öffnen → ⋮ → Teilen → Link kopieren). Installiert dein Kind sie später, ist sie sofort erlaubt.</p>
+      <div class="row">
+        <input id="preApprove" placeholder="https://play.google.com/store/apps/details?id=…" autocapitalize="off" spellcheck="false">
+        <button id="preApproveBtn" style="flex:0 0 auto">Vorab freigeben</button>
+      </div>
+      <h3>Alle Apps</h3>
+      </div>
       <table id="appTable"></table>
       <p id="noApps" class="muted hidden">Die App-Liste erscheint, sobald sich das Handy einmal gemeldet hat.</p>
       <p id="iosAppsHint" class="muted hidden">Beim iPhone wählst du Apps direkt auf dem Kinder-iPhone aus (Vorgabe von Apple).</p>
@@ -199,6 +219,16 @@ function statusText(d) {
   const when = mins < 2 ? "gerade eben" : mins < 60 ? `vor ${mins} Min` : seen.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
   return `<span class="${mins < 30 ? "ok" : "warn"}">zuletzt gemeldet ${when}</span>`;
 }
+function pendingApps(d) {
+  if (d.platform === "ios") return [];
+  const r = parseJson(d.rulesJson, {}), p = parseJson(d.pendingJson, {});
+  const done = new Set([...(r.approvedApps || []), ...(r.blockedApps || [])]);
+  return Object.entries(p).filter(([pkg]) => !done.has(pkg)).sort((a, b) => a[1].localeCompare(b[1], "de"));
+}
+function pendingBadge(d) {
+  const n = pendingApps(d).length;
+  return n ? `<br><span class="warn">⏳ ${n === 1 ? "1 neue App wartet" : n + " neue Apps warten"} auf Freigabe</span>` : "";
+}
 function usageToday(d) { const u = parseJson(d.usageJson, null); return u && u.date === todayStr() ? u : null; }
 
 function renderList() {
@@ -209,7 +239,7 @@ function renderList() {
     const used = u ? fmtMin(u.totalMin) : "–";
     const limit = r.dailyLimitMinutes > 0 ? ` von ${fmtMin(r.dailyLimitMinutes)}` : "";
     return `<div class="device" data-id="${esc(id)}">
-      <div><b>${d.platform === "ios" ? "📱" : "🤖"} ${esc(d.name)}</b><br><span class="muted">${statusText(d)}</span></div>
+      <div><b>${d.platform === "ios" ? "📱" : "🤖"} ${esc(d.name)}</b><br><span class="muted">${statusText(d)}</span>${pendingBadge(d)}</div>
       <div class="muted" style="text-align:right">heute ${used}${limit}</div></div>`;
   }).join("");
   list.querySelectorAll(".device").forEach(el => el.onclick = () => openDevice(el.dataset.id));
@@ -253,6 +283,7 @@ function renderStatus() {
   const d = devices.get(currentId); if (!d) return;
   $("dName").textContent = d.name;
   $("dStatus").innerHTML = statusText(d) + (d.deviceUid ? "" : ` · Code: <b>${esc(d.pairCode)}</b>`);
+  renderPending(d);
   const u = usageToday(d), r = parseJson(d.rulesJson, {}), names = parseJson(d.appsJson, {});
   if (!u) { $("dUsage").textContent = "Heute noch keine Daten."; return; }
   const limit = r.dailyLimitMinutes > 0 ? r.dailyLimitMinutes : null;
@@ -263,6 +294,56 @@ function renderStatus() {
     ${limit ? `<div class="bar"><div style="width:${pct}%"></div></div>` : ""}<div style="margin-top:10px">${top}</div>`;
 }
 
+// ---------- Neue Apps freigeben ----------
+function renderPending(d) {
+  const list = pendingApps(d);
+  $("pendingCard").classList.toggle("hidden", list.length === 0);
+  $("pendingList").innerHTML = list.map(([pkg, name]) => `<div class="pending" data-pkg="${esc(pkg)}">
+      <b>${esc(name)}</b>
+      <button data-act="ok">Freigeben</button>
+      <button data-act="block" class="danger">Sperren</button></div>`).join("");
+  $("pendingList").querySelectorAll("button").forEach(b => b.onclick = () => {
+    const pkg = b.closest(".pending").dataset.pkg;
+    b.dataset.act === "ok" ? approveApp(pkg) : blockApp(pkg);
+  });
+}
+
+/** Ändert die Regeln eines Handys sofort (ohne „Regeln speichern“). */
+async function changeRules(change, okMsg) {
+  const r = parseJson(devices.get(currentId)?.rulesJson, {});
+  change(r);
+  try {
+    await updateDoc(doc(db, "families", uid, "devices", currentId), { rulesJson: JSON.stringify(r) });
+    toast(okMsg);
+  } catch (e) { toast("Fehler: " + e.code); }
+}
+const addTo = (list, pkg) => [...new Set([...(list || []), pkg])];
+
+function approveApp(pkg) {
+  return changeRules(r => { r.approvedApps = addTo(r.approvedApps, pkg); },
+    "Freigegeben. Das Handy übernimmt es in etwa einer Minute.");
+}
+function blockApp(pkg) {
+  // auch in der Tabelle unten ankreuzen, damit „Regeln speichern“ die Sperre nicht wieder aufhebt
+  document.querySelectorAll("#appTable tr").forEach(tr => {
+    if (tr.dataset.pkg === pkg) tr.querySelector("input[type=checkbox]").checked = true;
+  });
+  return changeRules(r => { r.blockedApps = addTo(r.blockedApps, pkg); }, "Die App bleibt gesperrt.");
+}
+
+function packageFromLink(s) {
+  s = s.trim();
+  const m = s.match(/[?&]id=([A-Za-z0-9_.]+)/);
+  if (m) return m[1];
+  return /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/.test(s) ? s : null;
+}
+$("preApproveBtn").onclick = async () => {
+  const pkg = packageFromLink($("preApprove").value);
+  if (!pkg) { toast("Das ist kein Play-Store-Link"); return; }
+  await approveApp(pkg);
+  $("preApprove").value = "";
+};
+
 function openDevice(id) {
   currentId = id;
   const d = devices.get(id), r = parseJson(d.rulesJson, {}), apps = parseJson(d.appsJson, {});
@@ -270,9 +351,11 @@ function openDevice(id) {
   $("rBedFrom").value = toTime(r.bedtimeStart);
   $("rBedTo").value = toTime(r.bedtimeEnd);
   $("rDomains").value = (r.blockedDomains || []).join("\n");
+  $("rRequire").checked = r.requireApproval !== false;
 
   const isIos = d.platform === "ios";
   $("iosAppsHint").classList.toggle("hidden", !isIos);
+  $("approvalBox").classList.toggle("hidden", isIos);
   const entries = Object.entries(apps).sort((a, b) => a[1].localeCompare(b[1], "de"));
   $("noApps").classList.toggle("hidden", isIos || entries.length > 0);
   $("appTable").innerHTML = isIos ? "" : entries.map(([pkg, name]) => `<tr data-pkg="${esc(pkg)}">
@@ -302,7 +385,9 @@ $("saveBtn").onclick = async () => {
     bedtimeStart: from, bedtimeEnd: to,
     blockedDomains: [...new Set($("rDomains").value.split("\n").map(normalizeDomain).filter(s => s.includes(".")))],
   };
-  if (devices.get(currentId)?.platform !== "ios") { rules.appLimits = appLimits; rules.blockedApps = blockedApps; }
+  if (devices.get(currentId)?.platform !== "ios") {
+    rules.appLimits = appLimits; rules.blockedApps = blockedApps; rules.requireApproval = $("rRequire").checked;
+  }
   try {
     await updateDoc(doc(db, "families", uid, "devices", currentId), { rulesJson: JSON.stringify(rules) });
     toast("Gespeichert. Das Handy übernimmt die Regeln in den nächsten Minuten.");

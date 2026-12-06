@@ -178,12 +178,16 @@ object CloudSync {
             .put("apps", usageApps)
         val appsJson = JSONObject()
         UsageHelper.launchableApps(c).forEach { appsJson.put(it.first, it.second) }
+        // Neue Apps, die auf die Freigabe der Eltern warten
+        val pendingJson = JSONObject()
+        RulesStore.pendingApps(c).forEach { pendingJson.put(it.first, it.second) }
 
         http(
-            "PATCH", "$path?${mask("usageJson", "appsJson", "lastSeen")}",
+            "PATCH", "$path?${mask("usageJson", "appsJson", "pendingJson", "lastSeen")}",
             fields(
                 "usageJson" to str(usageJson.toString()),
                 "appsJson" to str(appsJson.toString()),
+                "pendingJson" to str(pendingJson.toString()),
                 "lastSeen" to JSONObject().put("timestampValue", Instant.now().toString()),
             ), t
         )
@@ -199,6 +203,9 @@ object CloudSync {
         val limits = HashMap<String, Int>()
         r.optJSONObject("appLimits")?.let { o -> o.keys().forEach { k -> limits[k] = o.optInt(k, 0) } }
         RulesStore.setAppLimits(c, limits)
+        // Freigaben aus der Verwaltung kommen zu den Freigaben am Handy dazu
+        r.optJSONArray("approvedApps")?.let { RulesStore.approveApps(c, it.toStringSet()) }
+        if (r.has("requireApproval")) RulesStore.setApprovalRequired(c, r.optBoolean("requireApproval", true))
     }
 
     private fun JSONArray?.toStringSet(): Set<String> {

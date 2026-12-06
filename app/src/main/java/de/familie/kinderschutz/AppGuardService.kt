@@ -1,7 +1,11 @@
 package de.familie.kinderschutz
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -36,13 +40,31 @@ class AppGuardService : AccessibilityService() {
 
     private val periodic = object : Runnable {
         override fun run() {
-            if (ticks++ % 10 == 0) CloudSync.syncNow(this@AppGuardService) // alle 5 Minuten mit der Verwaltung abgleichen
+            // Alle 5 Minuten mit der Verwaltung abgleichen. Wartet eine neue App auf Freigabe,
+            // jede Minute, damit eine Freigabe vom Eltern-Handy schnell ankommt.
+            val t = ticks++
+            if (t % 10 == 0 || (t % 2 == 0 && waitingForApproval())) CloudSync.syncNow(this@AppGuardService)
             currentPkg?.let { check(it) }
             handler.postDelayed(this, 30_000)
         }
     }
 
+    private fun waitingForApproval() =
+        CloudSync.isConfigured() && CloudSync.isPaired(this) && RulesStore.pendingApps(this).isNotEmpty()
+
+    /** Neue App installiert: sofort der Verwaltung melden, damit die Eltern sie freigeben können. */
+    private val installReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return // nur ein Update
+            CloudSync.syncNow(context)
+        }
+    }
+
     override fun onServiceConnected() {
+        RulesStore.initApprovals(this) // schon installierte Apps gelten als freigegeben
+        val filter = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") }
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(installReceiver, filter, RECEIVER_NOT_EXPORTED)
+        else registerReceiver(installReceiver, filter)
         handler.post(periodic)
     }
 
@@ -67,6 +89,7 @@ class AppGuardService : AccessibilityService() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 .putExtra(BlockActivity.EXTRA_REASON, reason)
                 .putExtra(BlockActivity.EXTRA_APP, UsageHelper.appLabel(this, pkg))
+                .putExtra(BlockActivity.EXTRA_PKG, pkg)
         )
     }
 
@@ -74,6 +97,7 @@ class AppGuardService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(periodic)
+        try { unregisterReceiver(installReceiver) } catch (e: IllegalArgumentException) {}
         super.onDestroy()
     }
 }
