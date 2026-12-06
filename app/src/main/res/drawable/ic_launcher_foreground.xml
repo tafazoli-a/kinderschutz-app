@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App-Icon Vordergrund: blaues Schild mit weißem Haken (gleiches Motiv wie verwaltung/icon.svg).
+     Android schneidet das Icon je nach Handy rund/eckig zu, deshalb liegt das Motiv mittig im sicheren Bereich. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.75"
+        android:scaleY="0.75"
+        android:translateX="16.5"
+        android:translateY="16.5">
+        <path
+            android:fillColor="#5B9BE0"
+            android:pathData="M50,18 L76,28 L76,48 C76,65 65,77 50,82 C35,77 24,65 24,48 L24,28 Z" />
+        <path
+            android:pathData="M38,50 L47,59 L63,41"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="7"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
